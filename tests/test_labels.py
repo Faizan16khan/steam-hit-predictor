@@ -6,7 +6,6 @@ def test_big_loved_game_is_hit():
     # 5,000 reviews, 90% positive
     assert is_hit(positive=4500, negative=500) is True
 
-
 def test_big_disliked_game_is_not_hit():
     # 2,000 reviews, 55% positive
     assert is_hit(positive=1100, negative=900) is False
@@ -54,7 +53,6 @@ def test_moderate_loved_game_is_hit():
 def test_big_liked_game_is_not_hit():
     # 5000 reviews, 79% positive
     assert is_hit(positive=3950, negative=1050) is False
-
 
 def test_big_liked_game_is_hit():
     # 5000 reviews, 81% positive

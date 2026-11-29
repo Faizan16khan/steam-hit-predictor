@@ -2,6 +2,8 @@ from datasets import load_dataset
 import polars as pl
 import polars.selectors as cs
 import numpy as np
+from datetime import date
+from app.labels import is_hit
 
 dataset = load_dataset('FronkonGames/steam-games-dataset')
 
@@ -73,3 +75,72 @@ max_payne = df.filter(
 #print(max_payne['tags'])
 
 df.filter(pl.col('reviews') != "").select("name", "reviews").head(5)
+
+print(df.schema["release_date"])
+
+df = df.with_columns(
+    release=pl.col("release_date").str.to_date("%b %d, %Y", strict=False)
+)
+
+#print(df.schema["release"])
+
+new_date_summary = df.select(
+    pl.col('release').min().alias('oldest_date'),
+    pl.col('release').max().alias('latest_date')
+)
+
+#print(df.select(pl.col('release').null_count()))
+
+#print(new_date_summary)
+
+#print(df['release'])
+
+monthly = (
+    df.filter(pl.col("release") >= date(2020, 6, 1))
+      .group_by(pl.col("release").dt.truncate("1mo").alias("month"))
+      .agg(
+          games=pl.len(),
+          zero_review_share=(pl.col("total") == 0).mean().round(3),
+      )
+      .sort("month")
+)
+#with pl.Config(tbl_rows=-1):
+#    print(monthly)
+
+df = df.with_columns(
+    label=pl.struct("positive", "negative").map_elements(
+        lambda row: is_hit(row["positive"], row["negative"]),
+        return_dtype=pl.Boolean,
+    )
+)
+
+table = df.group_by(pl.col('release').dt.year().alias('year')).agg(
+    pl.col('label').mean().alias('hit_rate'),
+    games=pl.len(),
+    zero_review_share=(pl.col("total") == 0).mean().round(3)).sort('year')
+
+#with pl.Config(tbl_rows=-1):
+#    print(table)
+
+check = (df.filter((pl.col("release").dt.year() == 2022) & (pl.col("total") == 0))
+           .sample(10, seed=42)
+           .select("appID", "name", "release"))
+print(check)
+# store page: https://store.steampowered.com/app/<appID>
+
+is_playtest = pl.col("name").str.contains("(?i)playtest")
+
+pt = (df.group_by(pl.col("release").dt.year().alias("year"))
+        .agg(games=pl.len(),
+             playtests=is_playtest.sum(),
+             zero_share_no_pt=(pl.col("total") == 0).filter(~is_playtest).mean().round(3),
+             hit_rate_no_pt=pl.col("label").filter(~is_playtest).mean().round(3))
+        .filter(pl.col("year") >= 2018)
+        .sort("year"))
+#print(pt)
+
+check19 = (df.filter((pl.col("release").dt.year() == 2019) & (pl.col("total") == 0) & ~is_playtest)
+             .sample(5, seed=42)
+             .select("appID", "name", "release"))
+print(check19)
+
