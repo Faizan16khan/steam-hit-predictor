@@ -1,0 +1,1 @@
+An end-to-end ML project that predicts whether a Steam game becomes a hit (50+ reviews, 80%+ positive) using only launch-day information. Focus on messy real-world data: stale review counts, leakage checks, time-based evaluation, experiment tracking, deployment and post-launch monitoring. Work in progress.
