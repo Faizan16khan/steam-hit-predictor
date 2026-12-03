@@ -114,18 +114,6 @@ df = df.with_columns(
     )
 )
 
-table = df.group_by(pl.col('release').dt.year().alias('year')).agg(
-    pl.col('label').mean().alias('hit_rate'),
-    games=pl.len(),
-    zero_review_share=(pl.col("total") == 0).mean().round(3)).sort('year')
-
-#with pl.Config(tbl_rows=-1):
-#    print(table)
-
-check = (df.filter((pl.col("release").dt.year() == 2022) & (pl.col("total") == 0))
-           .sample(10, seed=42)
-           .select("appID", "name", "release"))
-print(check)
 # store page: https://store.steampowered.com/app/<appID>
 
 is_playtest = pl.col("name").str.contains("(?i)playtest")
@@ -142,5 +130,9 @@ pt = (df.group_by(pl.col("release").dt.year().alias("year"))
 check19 = (df.filter((pl.col("release").dt.year() == 2019) & (pl.col("total") == 0) & ~is_playtest)
              .sample(5, seed=42)
              .select("appID", "name", "release"))
-print(check19)
+
+
+df.write_parquet("steam_prepared.parquet")
+
+
 
