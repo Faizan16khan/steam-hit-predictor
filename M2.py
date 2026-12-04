@@ -18,14 +18,12 @@ step_n_rows_count.append(('Pre 2014 Removed', post_2014.height))
 post_2014_pre_2021 = post_2014.filter(pl.col("release") < date(2021, 4, 1))
 step_n_rows_count.append(('Between 2014 and April 2021', post_2014_pre_2021.height))
 
-#print(step_n_rows_count)
-
 hits_btw_2014_2021 = post_2014_pre_2021.filter(pl.col('label') == True)
 num_of_hits = len(hits_btw_2014_2021)
 hit_rate = num_of_hits/len(post_2014_pre_2021)
 
-print(num_of_hits)
-print(hit_rate)
+#print(num_of_hits)
+#print(hit_rate)
 
 clean_dataset = post_2014_pre_2021
 
@@ -36,5 +34,9 @@ by_year_tbl = (clean_dataset.group_by(pl.col('release').dt.year().alias('year'))
     games_with_80perc_positive_among_50_plus = ((pl.col('positive'))/(pl.col('total')) >= 0.8).filter(pl.col('total') >= 50).mean().round(3)
 ).sort('year'))
 
-with pl.Config(tbl_rows=-1):
-    print(by_year_tbl)
+#with pl.Config(tbl_rows=-1):
+#    print(by_year_tbl)
+
+#clean_dataset.write_parquet("steam_labeled_2014_2021.parquet")
+
+print(clean_dataset['appID'])

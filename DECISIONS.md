@@ -56,12 +56,81 @@ Each row is one filter, with the count after it. The counts must only go down, a
 
 ---
 
+## Leakage audit (M3)
+
+The test for every column, in two parts: **(1)** would I know this value on launch day, and **(2)** is the value in this dataset the launch-day value, or was it collected later (rows up to ~Feb 2026, review counts ~June 2025)? A column must pass **both** to be allowed. When in doubt, ban it.
+
+**Categories:** **Launch** = known on launch day, and the dataset value is the launch value → allowed. **After** = only exists after launch → banned. **Unsure** = known at launch in principle, but the value may have changed since → decide case by case.
+
+| # | Column | Category | Reason | Decision |
+|---|---|---|---|---|
+| 1 | `appID` | Unsure | It is a game ID, increases over time, so it behaves as a hidden clock | Banned |
+| 2 | `name` | Launch | Known at launch day | Allowed |
+| 3 | `release_date` | Unsure | raw text, replaced by release. | Banned |
+| 4 | `estimated_owners` | After | Known after launch | Banned |
+| 5 | `peak_ccu` | After | Known after launch | Banned |
+| 6 | `required_age` | Launch | Known before Launch | Allowed |
+| 7 | `price` | Unsure | Known before but can change after Launch | Banned |
+| 8 | `dlc_count` | After | Known after Launch | Banned |
+| 9 | `detailed_description` | Unsure | Known before Launch but can be modified afterwards | Banned |
+| 10 | `short_description` | Unsure | Known before Launch but can be modified afterwards | Banned |
+| 11 | `supported_languages` | Unsure | Games doing well have capital to invest in translation, keeping this column carries the risk of telling the model which game did well | Banned |
+| 12 | `full_audio_languages` | Unsure | Games doing well have capital to invest in translation, keeping this column carries the risk of telling the model which game did well | Banned |
+| 13 | `reviews` | After | Known after Launch | Banned |
+| 14 | `header_image` | Launch | Known before Launch | Allowed |
+| 15 | `website` | Launch | Known before Launch | Allowed |
+| 16 | `support_url` | Launch | Known before launch for people to use if they need support | Allowed |
+| 17 | `support_email` | Launch | Known before launch for people to use if they need support | Allowed |
+| 18 | `windows` | Launch | Almost always True; likely dropped in M6 | Allowed |
+| 19 | `mac`  | Unsure | Many games are released for mac later once it performs well on PC | Banned |
+| 20 | `linux` |  Unsure | Many games are released for linux later once it performs well on PC | Banned |
+| 21 | `metacritic_score` | Unsure | Can be known before and after Launch | Banned |
+| 22 | `metacritic_url` | Unsure | Can be known before and after Launch | Banned |
+| 23 | `user_score` | After | Known after Launch | Banned |
+| 24 | `positive` | After | Known after Launch | Banned |
+| 25 | `negative` | After | Known after Launch | Banned |
+| 26 | `score_rank` | After | Known after Launch | Banned |
+| 27 | `achievements` | Unsure | Some can be known pre-launch but some can be known after Launch | Banned |
+| 28 | `recommendations` | After | Known after Launch | Banned |
+| 29 | `notes` | Launch | Known before Launch | Allowed |
+| 30 | `average_playtime_forever` | After | Known after Launch | Banned |
+| 31 | `average_playtime_2weeks` | After | Known after Launch | Banned |
+| 32 | `median_playtime_forever` | After | Known after Launch | Banned |
+| 33 | `median_playtime_2weeks` | After | Known after Launch | Banned |
+| 34 | `developers` | Launch | Known before Launch | Allowed |
+| 35 | `publishers` | Unsure | Known before Launch but a game can change publisher | Banned |
+| 36 | `categories` | Unsure | Known before Launch but can have information post-game-release. Transform: keep player-mode, controller and VR categories; drop Trading Cards, Workshop, Remote Play Together, Family Sharing, Timeline. | Transform |
+| 37 | `genres` | Unsure | Mostly set at launch, but two values are statuses that change later. Transform: drop "Free to Play" (games often switch to free after sales drop) and "Early Access" (only games still unfinished at collection time have it) from the list. | Transform |
+| 38 | `tags` | After | Known after Launch, can be added by users | Banned |
+| 39 | `screenshots` | Launch | Known before Launch | Allowed |
+| 40 | `movies` | Unsure | No movies in the dataset | Banned |
+| 41 | `packages` | Unsure | Known before Launch but some of the packages have price listed in them as well or the changes in price | Banned |
+| 42 | `total` (added) | After | Known after Launch by summing the negative and positive reviews | Banned |
+| 43 | `release` (added) | Unsure | Early Access graduates show their 1.0 date, not the day they went on sale; known limitation. | Allowed |
+| 44 | `label` (added) | Target | This is what we are trying to predict | Target (never a feature) |
+
+
+### Tricky columns (M3 checkpoint)
+
+Four columns that look safe at first but fail Part 2 of the test (the dataset value isn't the launch-day value). Each is written as: why it looks safe → why it fails → example → decision.
+
+1. **`price`.** *Looks safe:* the developer sets the price before launch. *Fails Part 2:* the dataset shows the price at collection time, not at launch. *Example:* a game launches at $19.99, flops, and is cut to $4.99, which is what the dataset shows, while a hit from the same year stays at $19.99. The model would learn "cheap → flop" from discounts that happened *after* launch; on launch day both cost $19.99. *Decision:* **Banned.**
+
+2. **`release_date` / `release`.** *Looks safe:* a release date is known on launch day. *Fails Part 2:* for Early Access games, the listed date is the 1.0 date, not the day the game went on sale. *Example:* Slay the Spire went on sale in Early Access in Nov 2017 and reached 1.0 in Jan 2019, so on its listed "launch day" it already had ~14 months of players and reviews. *Bias:* Early Access games that succeed get finished; many flops stay unfinished or are abandoned, so graduated games are more likely to be hits. *Decision:* **Allowed** (needed for the time split in M4), logged as a known limitation; fix later with the review API's Early Access flag on each review.
+
+3. **`categories`.** *Looks safe:* most categories (single-player, co-op, controller support, VR) are built into the game at launch. *Fails Part 2:* some are granted or added after launch. *Example:* **Steam Trading Cards** are only allowed once a game shows enough sales and engagement, so they appear mostly on games that are already doing well. *Reusable rule:* if a Steam feature was introduced after a game's release date (Remote Play Together, Family Sharing, Timeline), the game must have been updated later to get it, which is a post-launch signal. *Decision:* **Transform:** keep player-mode, controller and VR categories; drop Trading Cards, Workshop, Remote Play Together, Family Sharing and Timeline.
+
+4. **`supported_languages` / `full_audio_languages`.** *Looks safe:* languages are chosen by the developer and can be listed at launch. *Fails Part 2:* the dataset shows the language list at collection time, and translations cost money, so games that sell well add languages later. *Example:* a hit might launch in English only and support 12 languages by the snapshot, while a flop stays at 1. The model would learn "many languages → hit" from translations that happened *after* success. *Decision:* **Banned.**
+
+---
+
 ## Known limitations (go in the README)
 
 - **Stale zeros:** ~5% of rows in the label window have a 0 that may be stale (D5). Measured flip rate 0 of 10; true rate unknown until the review API check.
 - **Missing rows:** the HF copy has 24,763 fewer rows than its README (cause unknown).
 - **Older market:** training on 2014–Mar 2021 games to predict today's games means drift is expected. That's what monitoring (M9) is for.
 - **Replay window:** the guide's "replay as if live in 2025" can't work, because 2025 labels are broken. The replay period moves inside the label window; set it in M4.
+- **Early Access graduates:** their listed release date is the 1.0 date, not the day they went on sale, so their "launch-day" features and label include months or years of earlier sales and reviews; graduates are also more likely to be hits. Not detectable cheaply in this dataset; to be flagged with the review API.
 - **Hit rate falls:** the hit rate falls from 34.9% (2014) to 18.7% (2020), so expect base-rate drift between training and test years; handled by the time split in M4.
 
 ---
