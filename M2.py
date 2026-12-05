@@ -18,14 +18,17 @@ step_n_rows_count.append(('Pre 2014 Removed', post_2014.height))
 post_2014_pre_2021 = post_2014.filter(pl.col("release") < date(2021, 4, 1))
 step_n_rows_count.append(('Between 2014 and April 2021', post_2014_pre_2021.height))
 
+no_shells = post_2014_pre_2021.filter(~(((pl.col("genres").is_null()) | (pl.col("genres").list.len() == 0)) | ((pl.col("developers").is_null()) | (pl.col("developers").list.len() == 0)) | ((pl.col("short_description").is_null()) | (pl.col("short_description") == ""))))
+step_n_rows_count.append(('Shell rows dropped', no_shells.height))
+
 hits_btw_2014_2021 = post_2014_pre_2021.filter(pl.col('label') == True)
 num_of_hits = len(hits_btw_2014_2021)
 hit_rate = num_of_hits/len(post_2014_pre_2021)
 
-#print(num_of_hits)
+#print(step_n_rows_count)
 #print(hit_rate)
 
-clean_dataset = post_2014_pre_2021
+clean_dataset = no_shells
 
 by_year_tbl = (clean_dataset.group_by(pl.col('release').dt.year().alias('year')).agg(
     games = pl.len(),
@@ -37,6 +40,5 @@ by_year_tbl = (clean_dataset.group_by(pl.col('release').dt.year().alias('year'))
 #with pl.Config(tbl_rows=-1):
 #    print(by_year_tbl)
 
-#clean_dataset.write_parquet("steam_labeled_2014_2021.parquet")
+clean_dataset.write_parquet("steam_labeled_2014_2021.parquet")
 
-print(clean_dataset['appID'])

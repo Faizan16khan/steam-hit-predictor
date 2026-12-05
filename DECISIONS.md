@@ -20,6 +20,8 @@ Status: **Decided** = in effect. **Proposed** = on the table; accept, change or 
 | D9 | M2 | **Hit = 50+ reviews AND 80%+ positive (Definition A).** Source: Steam's own "Very Positive" bar (80%+ across 50+ reviews; community-documented, not official). Label function: `app/labels.py`, 14 boundary tests in `tests/test_labels.py`. | 50 reviews = the game got **noticed**; 80% = players **loved** it. Under 50 reviews, even 100% positive isn't a hit (not noticed). 50+ but under 80% isn't a hit (noticed, not loved). **Why A over B:** when a game launches there are no reviews yet, and nobody knows if it will reach 50, so the model must also learn from the games that got ignored. **Reviews only build the label** (the answer key); the model never sees reviews or review counts, because they don't exist on launch day and using them would be leakage. **Cost:** hidden gems (e.g. 30 reviews at 95%) count as misses, and hits are rare (~20%), so accuracy is useless; judge the model by precision and recall. |
 | D10 | M2 | Label window **starts 2014-01-01** (was P1). | Steam user reviews launched Nov 25, 2013. Pre-2014 years have only 1–467 games each, with hit rates of 44–100% (mostly famous survivors that got ported). Old release dates are also unreliable (Max Payne: 2001 game, dataset says 2011). |
 | D11 | M2 | Label window **ends 2021-03-31** (was P4). | From Apr 2021, zero-review rows jump: 2021–2024 is **26%** zero-review (13,843 of 53,170 non-Playtest games) vs **~5%** in 2014–Mar 2021, and most of those zeros are stale (D5). From June 2025, review counts are frozen completely (94.9% zeros in Jun 2025 vs 49.8% in May 2025). This cutoff also removes the 2 games with announced future dates. Window A keeps ~39,900 games. |
+| D12 | M3 | For every **allowed feature**, a 0 or empty value is a **real value**, not missing (was P2). | `required_age` 0 = no age gate; empty `website` / `support_url` / `support_email` = the game doesn't have one; empty `screenshots` = none uploaded; empty `notes` = no content warnings. All are launch-day facts. The columns where 0 means missing (`metacritic_score`, `user_score`) and where 0 means free (`price`) are all **Banned** (M3), so their zero problems no longer matter. |
+| D13 | M3 | Drop games with **any** of `genres`, `developers` or `short_description` empty (was P3). **−150 rows** (0.38% of 39,876). | Inside the label window, the "shell" problem is tiny: empty genres 74, empty developers 87, empty descriptions 35; all three empty at once 19; any empty 150. In the full dataset these were ~8,400 each, close to the 8,135 Playtests already dropped (D8), so Playtests were likely most of the shells. Many of the 150 aren't games (drivers, dedicated servers, tools). Their hit rate is **8%** (12 of 150, ±4.3 points, so ~4% to 12%), below the 20.8% overall. A real game always launches with a genre, developer and description, so keeping them would teach "blank page → flop", a pattern that never appears on launch day. Effect on the base rate: 8,300 / 39,876 = 20.81% → 8,288 / 39,726 = 20.86%. |
 
 ---
 
@@ -30,15 +32,6 @@ Status: **Decided** = in effect. **Proposed** = on the table; accept, change or 
 | Definition B: judge only games with 50+ reviews | On launch day you can't know if a game will reach 50 reviews; a B-model would overstate every game's chances (e.g. "50% loved" when the real chance is about 0.247 × 0.50 ≈ 12%). |
 | Stricter "commercial hit" thresholds (500–1,000 reviews for indie, 10,000 for major) | Hits become rare, recent games get mislabeled (500 reviews takes much longer to reach than 50), and "indie" is self-labeled by the developer. Re-check later as a sensitivity test. |
 | Label window 2014 → end of 2024 (~95k games) | 2.4× more data, but 26% of 2021–2024 rows have a 0 that's usually stale. Revisit after the review API can re-count them. |
-
----
-
-## Proposed (decide in M3)
-
-| # | Proposal | Why | Evidence / still to check |
-|---|---|---|---|
-| P2 | Zero means different things by column. **Real value:** `price` 0 = free, `required_age` 0 = no age gate. **Missing:** `metacritic_score` 0, `user_score` 0. | Treating "free" as "missing" would throw away 21.3% of games' real price info. Treating "no Metacritic review" as a score of 0 would invent a terrible score. | `metacritic_score` zeros = empty `metacritic_url` = 119,889 (exact match). Price 0 = 26,412 (21.3%). Most of these columns are post-launch and may be banned in M3 anyway. |
-| P3 | Decide on the ~8.4k "shell" rows (no genres, descriptions or developers) **after** checking them, not before. | If they're mostly 0-review games, dropping them shifts the base rate. That's a bias, and it must be logged with a count. | [ ] Are they the same rows? [ ] Their review buckets vs the rest. |
 
 ---
 
@@ -53,6 +46,7 @@ Each row is one filter, with the count after it. The counts must only go down, a
 | Drop Playtests (D8) | 116,011 | -8,135 | Test apps that can't receive reviews |
 | Drop pre-2014 (D10) | 114,041 | -1,970 | Before Steam reviews existed; survivor-inflated |
 | Drop Apr 2021 onward (D11) | 39,876 | −74,165 | Stale / frozen review counts; 2 unreleased games |
+| Drop shell rows (D13) | 39,726 | −150 | Empty genres, developers or description; mostly not real games |
 
 ---
 
@@ -137,5 +131,5 @@ Four columns that look safe at first but fail Part 2 of the test (the dataset va
 
 ## Coming up (fill in at each mission)
 
-- **M3:** leakage table (column → known at launch / after launch / unsure → reason), and the allow-list. Also decide P2 and P3.
+- **M3:** ✅ leakage table, allow-list (`app/features.py` + tests), P2 → D12, P3 → D13.
 - **M4:** split dates and the replay window, and why.
