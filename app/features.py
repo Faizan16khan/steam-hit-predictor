@@ -4,6 +4,8 @@ BANNED = ['appID', 'release_date', 'estimated_owners', 'peak_ccu', 'price', 'dlc
 
 TARGET = 'label'
 
-GENRES_TO_DROP = ['Free to Play', 'Early Access']
+GENRES_TO_DROP = ['Free To Play', 'Early Access']
+
+GENRES_TO_KEEP = ['Indie', 'Action', 'Casual', 'Adventure', 'Strategy', 'Simulation', 'RPG', 'Sports', 'Racing', 'Massively Multiplayer', 'Violent', 'Utilities', 'Gore', 'Design & Illustration', 'Education', 'Animation & Modeling', 'Video Production']
 
 CATEGORIES_TO_DROP = ['Steam Trading Cards', 'Steam Workshop', 'Remote Play Together', 'Family Sharing', 'Steam Timeline']
