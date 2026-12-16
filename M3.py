@@ -2,14 +2,6 @@
 # This script needs steam_labeled_2014_2021.parquet. It is created by running M2
 
 import polars.selectors as cs
-
-#Load steam_labeled_2014_2021.parquet. ✅ 39,876 rows.
-#Check the types first: print the data types of genres, developers and short_description. "Empty" means different things for a list (length 0) and a string (""), and either could also be null. You handled all three cases in M1's empty-value summary.
-#Count empty rows for each of the three columns separately.
-#Count rows where all three are empty at once. These are your shell rows.
-#If the "all three" count is close to each separate count, they're the same rows (that answers the open question in P3).
-#Compare the hit rate of shell rows vs all other rows.
-
 import polars as pl
 
 
@@ -32,4 +24,3 @@ empty_rows = clean_dataset.filter(
 )
 
 print(empty_rows['label'].mean())
-
