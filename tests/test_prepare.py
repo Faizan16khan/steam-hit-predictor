@@ -6,10 +6,17 @@ import polars as pl
 import polars.selectors as cs
 from app.features import GENRES_TO_KEEP
 from app.prepare import add_genre_columns
+from app.features import CATEGORIES_TO_KEEP
+from app.prepare import add_category_columns
+
 
 table = pl.DataFrame({'name': ['Game A', 'Game B', 'Game C'], 'genres': [['Action', 'Indie'], ['Indie', 'Movie', 'Free To Play'], ['Movie']]})
 
 result = add_genre_columns(table)
+
+category_table = pl.DataFrame({'name': ['Game A', 'Game B', 'Game C'], 'categories': [['Single-player', 'Full controller support'], ['Multi-player', 'Steam Achievements', 'Family Sharing'], ['Steam Trading Cards']]})
+
+category_result = add_category_columns(category_table)
 
 # Check 1: the function adds exactly 17 new columns, one per genre in GENRES_TO_KEEP
 def test_17_genres_columns_added_for_every_game():
@@ -27,3 +34,20 @@ def test_genres_not_on_keep_list_not_get_columns():
 def test_rare_genre_has_the_rest_genres_0():
     assert 'genre_Movie' not in result.columns and sum(result.select(cs.starts_with('genre_')).row(2)) == 0
     assert result.height == table.height
+
+# Check 5: the function adds exactly 17 new columns, one per category in CATEGORIES_TO_KEEP
+def test_17_categories_columns_added_for_every_game():
+    assert category_result.width - category_table.width == len(CATEGORIES_TO_KEEP)
+
+# Check 6: a game with categories [Single-player, Full controller support] should have columns category_Single-player and category_Full controller support True, and the rest False
+def test_present_categories_are_yes_rest_are_no():
+    assert (category_result['category_Single-player'][0] == 1 and category_result['category_Full controller support'][0] == 1) and sum(category_result.select(cs.starts_with('category_')).row(0)) == 2
+
+# Check 7: a category that isn't on the keep list [Steam Achievements, Family Sharing]. It should not get a column. No column named category_Steam Achievements or category_Family Sharing gets created
+def test_categories_not_on_keep_list_not_get_columns():
+    assert 'category_Steam Achievements' not in category_result.columns and 'category_Family Sharing' not in category_result.columns
+
+# Check 8: a game with only rare categories stays, with all 17 columns False, and the number of rows going in equals the number coming out
+def test_rare_category_has_the_rest_categories_0():
+    assert 'category_Steam Trading Cards' not in category_result.columns and sum(category_result.select(cs.starts_with('category_')).row(2)) == 0
+    assert category_result.height == category_table.height
