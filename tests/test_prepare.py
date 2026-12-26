@@ -8,15 +8,20 @@ from app.features import GENRES_TO_KEEP
 from app.prepare import add_genre_columns
 from app.features import CATEGORIES_TO_KEEP
 from app.prepare import add_category_columns
+from app.prepare import add_simple_columns
 
 
 table = pl.DataFrame({'name': ['Game A', 'Game B', 'Game C'], 'genres': [['Action', 'Indie'], ['Indie', 'Movie', 'Free To Play'], ['Movie']]})
 
-result = add_genre_columns(table)
-
 category_table = pl.DataFrame({'name': ['Game A', 'Game B', 'Game C'], 'categories': [['Single-player', 'Full controller support'], ['Multi-player', 'Steam Achievements', 'Family Sharing'], ['Steam Trading Cards']]})
 
+simple_games_table = pl.DataFrame({'name': ['Game A', 'Game B', 'Game C'], 'website': ["https://a.com", "", None], 'support_url': ["", 'https://help.b.com', None], 'support_email': [None, "help@b.com", ""], 'notes': ["Mild Violence", None, ""], 'required_age': [0, 17, 0]})
+
+result = add_genre_columns(table)
+
 category_result = add_category_columns(category_table)
+
+simple_games_result = add_simple_columns(simple_games_table)
 
 # Check 1: the function adds exactly 17 new columns, one per genre in GENRES_TO_KEEP
 def test_17_genres_columns_added_for_every_game():
@@ -51,3 +56,24 @@ def test_categories_not_on_keep_list_not_get_columns():
 def test_rare_category_has_the_rest_categories_0():
     assert 'category_Steam Trading Cards' not in category_result.columns and sum(category_result.select(cs.starts_with('category_')).row(2)) == 0
     assert category_result.height == category_table.height
+
+# Check 9: the simple columns function adds exactly 5 new columns, one per column
+def test_5_simple_columns_added():
+    assert simple_games_result.width - simple_games_table.width == 5
+
+# Check 10: only the new 5 columns are kept for Game A
+def test_game_a_simple_columns():
+    assert simple_games_result.select(cs.starts_with('has_')).row(0) == (True, False, False, True, False)
+
+# Check 11: only the new 5 columns are kept for Game B
+def test_game_b_simple_columns():
+    assert simple_games_result.select(cs.starts_with('has_')).row(1) == (False, True, True, False, True)
+
+# Check 12: only the new 5 columns are kept for Game C
+def test_game_c_simple_columns():
+    assert simple_games_result.select(cs.starts_with('has_')).row(2) == (False, False, False, False, False)
+    assert simple_games_result.height == simple_games_table.height
+
+
+
+
