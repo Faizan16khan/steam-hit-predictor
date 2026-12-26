@@ -27,18 +27,9 @@ categories = training_data['categories'].explode()
 
 categories_in_games = categories.value_counts(sort=True)
 
-with pl.Config(tbl_rows=-1):
-    print(categories_in_games)
-
 categories_in_games_to_be_dropped = categories.value_counts(sort=True).filter(pl.col('categories').is_in(CATEGORIES_TO_DROP))
 
-with pl.Config(tbl_rows=-1):
-    print(categories_in_games_to_be_dropped)
-
 categories_in_games_to_keep = categories.value_counts(sort=True).filter(pl.col('categories').is_in(CATEGORIES_TO_KEEP))
-
-with pl.Config(tbl_rows=-1):
-    print(categories_in_games_to_keep)
 
 empty_cats_counts = training_data.select(
     (~(pl.col("header_image").is_null()) & ~(pl.col("header_image") == "")).mean().alias("has_header_images"),
@@ -58,5 +49,12 @@ screenshots_median_by_year_tbl = (training_data.group_by(pl.col('release').dt.ye
     games_w_screenshots = pl.col("screenshots").list.len().median(),
 ).sort('year'))
 
-with pl.Config(tbl_rows=-1):
-    print(screenshots_median_by_year_tbl)
+developers = training_data['developers'].explode()
+
+total_developers = developers.n_unique()
+
+developers_with_1_game = developers.value_counts(sort=True).filter(pl.col('count') == 1).height
+
+#with pl.Config(tbl_rows=-1):
+print(total_developers)
+print(developers_with_1_game)
